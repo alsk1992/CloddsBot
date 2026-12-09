@@ -1126,7 +1126,18 @@ async function placePolymarketOrder(
   // If private key available, use EIP-712 signed order (required for real CLOB)
   if (auth.privateKey) {
     const signedAuth = { ...auth, privateKey: auth.privateKey };
-    return placeSignedPolymarketOrder(signedAuth, tokenId, side, price, size, orderType, actualNegRisk, postOnly, feeRateBps);
+    return placeSignedPolymarketOrder(
+      signedAuth,
+      tokenId,
+      side,
+      price,
+      size,
+      orderType,
+      actualNegRisk,
+      postOnly,
+      feeRateBps,
+      tickSize,
+    );
   }
 
   // Fallback: simplified payload (may not work with real CLOB without signing)
@@ -1188,6 +1199,7 @@ async function placeSignedPolymarketOrder(
   negRisk?: boolean,
   postOnly?: boolean,
   feeRateBps?: number,
+  tickSize?: string,
 ): Promise<OrderResult> {
   const url = `${POLY_CLOB_URL}/order`;
 
@@ -1197,23 +1209,23 @@ async function placeSignedPolymarketOrder(
     signatureType: auth.signatureType,
   };
 
-  // The live exchange currently defaults to V2 (GET /version), but isn't required to
-  // stay that way — resolve per-order (cached 5 min) rather than hardcoding a version.
-  const version = await getCurrentPolymarketOrderVersion(POLY_CLOB_URL);
-  const postOrder: PostOrderBody | PostOrderBodyV2 = version === 1
-    ? buildSignedOrder({
-        tokenId, price, size, side: side === 'buy' ? 'buy' : 'sell', negRisk, feeRateBps, nonce: getNextNonce(),
-      }, signerCfg)
-    : buildSignedOrderV2({
-        tokenId, price, size, side: side === 'buy' ? 'buy' : 'sell', negRisk,
-      }, signerCfg); // feeRateBps has no V2 equivalent — fees are exchange-computed, not client-specified
-
-  // Set owner to API key (required by Polymarket CLOB)
-  postOrder.owner = auth.apiKey;
-  postOrder.orderType = orderType as 'GTC' | 'GTD' | 'FOK';
-  if (postOnly) postOrder.postOnly = true;
-
   try {
+    // The live exchange currently defaults to V2 (GET /version), but isn't required to
+    // stay that way — resolve per-order (cached 5 min) rather than hardcoding a version.
+    const version = await getCurrentPolymarketOrderVersion(POLY_CLOB_URL);
+    const postOrder: PostOrderBody | PostOrderBodyV2 = version === 1
+      ? buildSignedOrder({
+          tokenId, price, size, side: side === 'buy' ? 'buy' : 'sell', tickSize, negRisk, feeRateBps, nonce: getNextNonce(),
+        }, signerCfg)
+      : buildSignedOrderV2({
+          tokenId, price, size, side: side === 'buy' ? 'buy' : 'sell', tickSize, negRisk,
+        }, signerCfg); // feeRateBps has no V2 equivalent — fees are exchange-computed, not client-specified
+
+    // Set owner to API key (required by Polymarket CLOB)
+    postOrder.owner = auth.apiKey;
+    postOrder.orderType = orderType as 'GTC' | 'GTD' | 'FOK';
+    if (postOnly) postOrder.postOnly = true;
+
     const { response, data } = await polymarketRetryWithBackoff(async () => {
       // Build headers fresh for each attempt (timestamp-based HMAC)
       const headers = buildPolymarketHeadersForUrl(auth, 'POST', url, postOrder);
@@ -1341,12 +1353,19 @@ async function placePolymarketOrdersBatch(
     signatureType: auth.signatureType,
   };
 
+  const uniqueTokenIds = Array.from(new Set(orders.map(o => o.tokenId)));
+  const tickEntries = await Promise.all(
+    uniqueTokenIds.map(async tid => [tid, await getPolymarketTickSize(tid)] as const),
+  );
+  const tickByToken = new Map<string, string>(tickEntries);
+
   const version = await getCurrentPolymarketOrderVersion(POLY_CLOB_URL);
   const orderParamsList = orders.map(o => ({
     tokenId: o.tokenId,
     price: o.price,
     size: o.size,
     side: o.side === 'buy' ? 'buy' as const : 'sell' as const,
+    tickSize: tickByToken.get(o.tokenId) ?? '0.01',
     negRisk: o.negRisk,
   }));
   const postOrders: Array<PostOrderBody | PostOrderBodyV2> = version === 1
@@ -2817,8 +2836,10 @@ export function createExecutionService(config: ExecutionConfig): ExecutionServic
       return `Order size $${notional.toFixed(2)} exceeds max $${maxOrderSize}`;
     }
 
-    if (request.price < 0.01 || request.price > 0.99) {
-      return `Price ${request.price} out of range [0.01, 0.99]`;
+    const minAllowedPrice = request.platform === 'polymarket' ? 0.0001 : 0.01;
+    const maxAllowedPrice = request.platform === 'polymarket' ? 0.9999 : 0.99;
+    if (request.price < minAllowedPrice || request.price > maxAllowedPrice) {
+      return `Price ${request.price} out of range [${minAllowedPrice}, ${maxAllowedPrice}]`;
     }
 
     if (request.size <= 0) {

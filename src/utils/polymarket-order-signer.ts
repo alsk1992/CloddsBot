@@ -128,11 +128,15 @@ export interface PostOrderBody {
   postOnly?: boolean;
 }
 
+export type PolymarketTickSize = '0.1' | '0.01' | '0.001' | '0.0001';
+
 export interface OrderParams {
   tokenId: string;
   price: number;
   size: number;
   side: 'buy' | 'sell';
+  /** Market tick size ("0.1", "0.01", "0.001", "0.0001"); defaults to "0.01" */
+  tickSize?: PolymarketTickSize | string;
   feeRateBps?: number;
   nonce?: string;
   expiration?: number;
@@ -196,6 +200,26 @@ export class OrderValidationError extends Error {
   }
 }
 
+const TICK_ROUNDING_CONFIG: Record<string, { tick: number; price: number; size: number; amount: number }> = {
+  '0.1': { tick: 0.1, price: 1, size: 2, amount: 3 },
+  '0.01': { tick: 0.01, price: 2, size: 2, amount: 4 },
+  '0.001': { tick: 0.001, price: 3, size: 2, amount: 5 },
+  '0.0001': { tick: 0.0001, price: 4, size: 2, amount: 6 },
+};
+
+function resolveTickRounding(
+  tickSize?: string,
+): { tick: number; price: number; size: number; amount: number; label: string } {
+  const key = (tickSize ?? '0.01').trim();
+  const cfg = TICK_ROUNDING_CONFIG[key];
+  if (!cfg) {
+    throw new OrderValidationError(
+      `unsupported tickSize '${tickSize}' (expected '0.1', '0.01', '0.001', or '0.0001')`,
+    );
+  }
+  return { ...cfg, label: key };
+}
+
 /**
  * Validate order parameters before signing.
  * Throws OrderValidationError if validation fails.
@@ -213,12 +237,18 @@ export function validateOrderParams(params: OrderParams): void {
     throw new OrderValidationError('tokenId appears too short - verify it is correct');
   }
 
-  // Validate price - must be between 0.01 and 0.99
+  const tickCfg = resolveTickRounding(params.tickSize);
+
+  // Validate price against market tick bounds [tick, 1 - tick]
   if (typeof params.price !== 'number' || isNaN(params.price)) {
     throw new OrderValidationError('price must be a valid number');
   }
-  if (params.price < 0.01 || params.price > 0.99) {
-    throw new OrderValidationError(`price ${params.price} out of range [0.01, 0.99]`);
+  const minPrice = tickCfg.tick;
+  const maxPrice = Number((1 - tickCfg.tick).toFixed(tickCfg.price));
+  if (params.price < minPrice - 1e-9 || params.price > maxPrice + 1e-9) {
+    throw new OrderValidationError(
+      `price ${params.price} out of range [${minPrice}, ${maxPrice}]`,
+    );
   }
 
   // Validate size - must be positive
@@ -291,13 +321,19 @@ export function getOrderAmounts(
   price: number,
   size: number,
   side: 'buy' | 'sell',
+  tickSize: string = '0.01',
 ): { makerAmount: string; takerAmount: string } {
-  // Round price to 2 decimals, size to 2 decimals
-  const roundedPrice = Math.round(price * 100) / 100;
-  const roundedSize = Math.round(size * 100) / 100;
+  const cfg = resolveTickRounding(tickSize);
+  const priceScale = Math.pow(10, cfg.price);
+  const sizeScale = Math.pow(10, cfg.size);
+  const amountScale = Math.pow(10, cfg.amount);
+
+  const roundedPrice = Math.round(price * priceScale) / priceScale;
+  const roundedSize = Math.floor((size + 1e-9) * sizeScale) / sizeScale;
+  const roundedCost = Math.round(roundedSize * roundedPrice * amountScale) / amountScale;
 
   const rawSize = Math.round(roundedSize * Math.pow(10, USDC_DECIMALS));
-  const rawCost = Math.round(roundedSize * roundedPrice * Math.pow(10, USDC_DECIMALS));
+  const rawCost = Math.round(roundedCost * Math.pow(10, USDC_DECIMALS));
 
   if (side === 'buy') {
     return {
@@ -529,7 +565,7 @@ export function buildSignedOrder(
   const signatureType = signer.signatureType ?? (signer.funderAddress ? SignatureType.POLY_GNOSIS_SAFE : SignatureType.EOA);
   const exchange = params.negRisk ? NEG_RISK_CTF_EXCHANGE : CTF_EXCHANGE;
 
-  const { makerAmount, takerAmount } = getOrderAmounts(params.price, params.size, params.side);
+  const { makerAmount, takerAmount } = getOrderAmounts(params.price, params.size, params.side, params.tickSize);
   const salt = generateSalt();
   const nonce = params.nonce || generateNonce(); // Use unique nonce if not provided
   const sideNum = params.side === 'buy' ? OrderSide.BUY : OrderSide.SELL;
@@ -613,7 +649,7 @@ export function buildSignedOrderV2(
   const maker = signer.funderAddress || signerAddress;
   const exchange = params.negRisk ? NEG_RISK_CTF_EXCHANGE_V2 : CTF_EXCHANGE_V2;
 
-  const { makerAmount, takerAmount } = getOrderAmounts(params.price, params.size, params.side);
+  const { makerAmount, takerAmount } = getOrderAmounts(params.price, params.size, params.side, params.tickSize);
   const salt = generateSalt();
   const timestamp = Date.now().toString();
   const sideNum = params.side === 'buy' ? OrderSide.BUY : OrderSide.SELL;
