@@ -96,6 +96,7 @@ const SKILL_MANIFEST: string[] = [
   'opinion',
   // 'opportunity', // removed: OpportunityFinder never initialized, always errors
   'orca',
+  'oursmeme',
   // 'pairing', // removed: PairingService never initialized, always errors
   'pancakeswap',
   'percolator',
@@ -199,6 +200,7 @@ const SKILL_CATEGORIES: Record<string, SkillCategory> = {
   'binance-futures': 'Futures & Perps',
   'bybit-futures': 'Futures & Perps',
   'mexc-futures': 'Futures & Perps',
+  'oursmeme': 'Futures & Perps',
   'trading-futures': 'Futures & Perps',
 
   // Prediction Markets
@@ -472,6 +474,7 @@ const SKILL_RELATIONS: Record<string, string[]> = {
   'lighter': ['hyperliquid', 'drift', 'trading-futures', 'positions'],
   'hyperliquid': ['lighter', 'drift', 'binance-futures', 'positions', 'copy-trading'],
   'drift': ['hyperliquid', 'lighter', 'trading-solana', 'positions'],
+  'oursmeme': ['hyperliquid', 'lighter', 'pancakeswap', 'trading-futures'],
   'trading-polymarket': ['betfair', 'trading-kalshi', 'predictfun', 'feeds', 'arbitrage'],
   'betfair': ['trading-polymarket', 'smarkets', 'trading-kalshi', 'arbitrage'],
   'trading-kalshi': ['trading-polymarket', 'betfair', 'predictit'],
