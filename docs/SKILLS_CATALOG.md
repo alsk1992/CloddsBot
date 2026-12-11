@@ -21,7 +21,7 @@ Complete reference of all bundled skills organized by category. Use `/skills` in
 | mev | `/mev` | MEV protection and sandwich-resistant transactions |
 | virtuals | `/virt` | Virtuals Protocol agent discovery and management |
 
-## Futures & Perps (8 skills)
+## Futures & Perps (9 skills)
 
 | Skill | Command | Description |
 |-------|---------|-------------|
@@ -32,6 +32,7 @@ Complete reference of all bundled skills organized by category. Use `/skills` in
 | binance-futures | `/binance-futures` | Binance Futures trading with position tracking |
 | bybit-futures | `/bybit-futures` | Bybit derivatives with up to 200x leverage |
 | mexc-futures | `/mexc-futures` | MEXC Futures trading without KYC |
+| oursmeme | `/oursmeme` | BNB Chain Pyth perpetuals (11 feeds, 0.02% OI-balancing fees, unsigned EVM calldata) |
 | trading-futures | `/trading-futures` | Unified perpetual futures across multiple exchanges |
 
 ## Prediction Markets (11 skills)
