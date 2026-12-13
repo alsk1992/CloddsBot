@@ -23,6 +23,7 @@ import {
   buildSignedOrderV2,
   buildSignedOrdersV2,
   getCurrentPolymarketOrderVersion,
+  resolvePolymarketBuilderCode,
   type PostOrderBody,
   type PostOrderBodyV2,
   type SignerConfig,
@@ -1200,12 +1201,13 @@ async function placeSignedPolymarketOrder(
   // The live exchange currently defaults to V2 (GET /version), but isn't required to
   // stay that way — resolve per-order (cached 5 min) rather than hardcoding a version.
   const version = await getCurrentPolymarketOrderVersion(POLY_CLOB_URL);
+  const builderCode = resolvePolymarketBuilderCode();
   const postOrder: PostOrderBody | PostOrderBodyV2 = version === 1
     ? buildSignedOrder({
         tokenId, price, size, side: side === 'buy' ? 'buy' : 'sell', negRisk, feeRateBps, nonce: getNextNonce(),
       }, signerCfg)
     : buildSignedOrderV2({
-        tokenId, price, size, side: side === 'buy' ? 'buy' : 'sell', negRisk,
+        tokenId, price, size, side: side === 'buy' ? 'buy' : 'sell', negRisk, builderCode,
       }, signerCfg); // feeRateBps has no V2 equivalent — fees are exchange-computed, not client-specified
 
   // Set owner to API key (required by Polymarket CLOB)
@@ -1342,12 +1344,14 @@ async function placePolymarketOrdersBatch(
   };
 
   const version = await getCurrentPolymarketOrderVersion(POLY_CLOB_URL);
+  const builderCode = resolvePolymarketBuilderCode();
   const orderParamsList = orders.map(o => ({
     tokenId: o.tokenId,
     price: o.price,
     size: o.size,
     side: o.side === 'buy' ? 'buy' as const : 'sell' as const,
     negRisk: o.negRisk,
+    builderCode,
   }));
   const postOrders: Array<PostOrderBody | PostOrderBodyV2> = version === 1
     ? buildSignedOrders(orderParamsList, signerCfg)
