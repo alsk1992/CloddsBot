@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { Wallet } from 'ethers';
 import {
   buildSignedOrderV2,
+  resolvePolymarketBuilderCode,
+  OrderValidationError,
   SignatureType,
   CTF_EXCHANGE_V2,
   NEG_RISK_CTF_EXCHANGE_V2,
@@ -107,6 +109,79 @@ describe('Polymarket V2 order signer byte parity with ethers EIP-712', () => {
         { tokenId: '21742633143463906290569050155826241533067272736897614950488156847949938836455', price: 0.5, size: 100, side: 'buy' },
         { privateKey: TEST_PRIVATE_KEY, signatureType: SignatureType.POLY_1271 }
       )
+    );
+  });
+});
+
+describe('Polymarket V2 opt-in POLY_BUILDER_CODE resolution', () => {
+  it('returns undefined when POLY_BUILDER_CODE is unset or zero (opt-in only)', () => {
+    const prev = process.env.POLY_BUILDER_CODE;
+    try {
+      delete process.env.POLY_BUILDER_CODE;
+      assert.equal(resolvePolymarketBuilderCode(), undefined);
+      process.env.POLY_BUILDER_CODE = '0x' + '0'.repeat(64);
+      assert.equal(resolvePolymarketBuilderCode(), undefined);
+    } finally {
+      if (prev === undefined) delete process.env.POLY_BUILDER_CODE;
+      else process.env.POLY_BUILDER_CODE = prev;
+    }
+  });
+
+  it('propagates explicit or env builderCode into V2 EIP-712 signature with ethers parity', async () => {
+    const sampleCode = '0x26d8dc5aebe5a8892cc89139a7793c0005bb8f7e7202ff20d9adfa37e013a5eb';
+    const prev = process.env.POLY_BUILDER_CODE;
+    try {
+      process.env.POLY_BUILDER_CODE = sampleCode.toUpperCase();
+      const resolved = resolvePolymarketBuilderCode();
+      assert.equal(resolved, sampleCode);
+
+      const result = buildSignedOrderV2(
+        {
+          tokenId: '21742633143463906290569050155826241533067272736897614950488156847949938836455',
+          price: 0.5,
+          size: 100,
+          side: 'buy',
+          builderCode: resolved,
+        },
+        { privateKey: TEST_PRIVATE_KEY, signatureType: SignatureType.EOA }
+      );
+      assert.equal(result.order.builder, sampleCode);
+
+      const refSig = await referenceSignV2(CTF_EXCHANGE_V2, {
+        salt: result.order.salt.toString(),
+        maker: result.order.maker,
+        signer: result.order.signer,
+        tokenId: result.order.tokenId,
+        makerAmount: result.order.makerAmount,
+        takerAmount: result.order.takerAmount,
+        side: 0,
+        signatureType: result.order.signatureType,
+        timestamp: result.order.timestamp,
+        metadata: result.order.metadata,
+        builder: sampleCode,
+      });
+      assert.equal(result.order.signature.toLowerCase(), refSig.toLowerCase());
+    } finally {
+      if (prev === undefined) delete process.env.POLY_BUILDER_CODE;
+      else process.env.POLY_BUILDER_CODE = prev;
+    }
+  });
+
+  it('rejects malformed builderCode values', () => {
+    assert.throws(() => resolvePolymarketBuilderCode('0x1234'), OrderValidationError);
+    assert.throws(
+      () =>
+        buildSignedOrderV2(
+          {
+            tokenId: '21742633143463906290569050155826241533067272736897614950488156847949938836455',
+            price: 0.5,
+            size: 100,
+            side: 'buy',
+            builderCode: '0xbad',
+          },
+          { privateKey: TEST_PRIVATE_KEY }
+        ),
+      OrderValidationError
     );
   });
 });

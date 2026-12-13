@@ -238,6 +238,11 @@ export function validateOrderParams(params: OrderParams): void {
     throw new OrderValidationError(`side must be 'buy' or 'sell', got '${params.side}'`);
   }
 
+  // Validate builderCode if provided (V2 bytes32 hex string)
+  if (params.builderCode !== undefined && !/^(?:0x)?[0-9a-fA-F]{64}$/.test(params.builderCode.trim())) {
+    throw new OrderValidationError('builderCode must be a 32-byte hex string (64 hex chars)');
+  }
+
   // Validate feeRateBps if provided
   if (params.feeRateBps !== undefined) {
     if (typeof params.feeRateBps !== 'number' || params.feeRateBps < 0 || params.feeRateBps > 10000) {
@@ -670,7 +675,24 @@ export function buildSignedOrdersV2(
 }
 
 function normalizeBytes32(value: string): string {
-  return value.startsWith('0x') ? value : `0x${value}`;
+  const lowered = value.trim().toLowerCase();
+  const hex = lowered.startsWith('0x') ? lowered.slice(2) : lowered;
+  if (!/^[0-9a-f]{64}$/.test(hex)) {
+    throw new OrderValidationError('bytes32 value must be 64 hex characters');
+  }
+  return `0x${hex}`;
+}
+
+/**
+ * Resolve an opt-in Polymarket V2 builder code from explicit override or
+ * `POLY_BUILDER_CODE`. Returns `undefined` when unset/zero so default orders
+ * emit `BYTES32_ZERO` with zero silent attribution.
+ */
+export function resolvePolymarketBuilderCode(explicit?: string): string | undefined {
+  const raw = (explicit ?? process.env.POLY_BUILDER_CODE)?.trim();
+  if (!raw) return undefined;
+  const normalized = normalizeBytes32(raw);
+  return normalized === BYTES32_ZERO ? undefined : normalized;
 }
 
 // =============================================================================
