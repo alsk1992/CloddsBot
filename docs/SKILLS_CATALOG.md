@@ -83,7 +83,7 @@ Complete reference of all bundled skills organized by category. Use `/skills` in
 | edge | `/edge` | Weather market edge calculation |
 | dca | `/dca` | Dollar-cost averaging across platforms |
 
-## Data & Feeds (10 skills)
+## Data & Feeds (11 skills)
 
 | Skill | Command | Description |
 |-------|---------|-------------|
@@ -97,6 +97,7 @@ Complete reference of all bundled skills organized by category. Use `/skills` in
 | analytics | `/analytics` | Opportunity analytics and performance breakdown |
 | metrics | `/metrics` | System health metrics and Prometheus export |
 | weather | `/weather` | NOAA weather data for Polymarket weather markets |
+| assetfeed | `/assetfeed` | Mentions and sentiment from public posts, last 7 days by default (AssetFeed) |
 
 ## AI & Strategy (15 skills)
 

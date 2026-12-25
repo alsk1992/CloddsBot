@@ -40,6 +40,7 @@ const SKILL_MANIFEST: string[] = [
   'alerts',
   'analytics',
   'arbitrage',
+  'assetfeed',
   'auto-reply',
   'automation',
   'backtest',
@@ -252,6 +253,7 @@ const SKILL_CATEGORIES: Record<string, SkillCategory> = {
   'analytics': 'Data & Feeds',
   'metrics': 'Data & Feeds',
   'weather': 'Data & Feeds',
+  'assetfeed': 'Data & Feeds',
 
   // AI & Strategy
   'ai-strategy': 'AI & Strategy',
@@ -364,6 +366,11 @@ const COMMAND_ALIASES: Record<string, string> = {
 // =============================================================================
 
 const ENV_VAR_DOCS: Record<string, { description: string; example: string; url?: string }> = {
+  ASSETFEED_API_KEY: {
+    description: 'API key for AssetFeed mentions and sentiment data',
+    example: 'export ASSETFEED_API_KEY="your-key"',
+    url: 'https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=CloddsBot',
+  },
   EVM_PRIVATE_KEY: {
     description: 'Private key for EVM chains (ETH, BSC, ARB, Base)',
     example: 'export EVM_PRIVATE_KEY="0xabcdef..."',
