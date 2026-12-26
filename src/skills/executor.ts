@@ -153,6 +153,7 @@ const SKILL_MANIFEST: string[] = [
   'yoink',
   // ── New features (Feb 2026) ──
   'token-security',
+  'nullclear',
   'dca',
   'shield',
   'setup',
