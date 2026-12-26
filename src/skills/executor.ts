@@ -142,6 +142,7 @@ const SKILL_MANIFEST: string[] = [
   'tts',
   'tweet-ideas',
   'usage',
+  'usdc-rates',
   'veil',
   'verify',
   'virtuals',
@@ -227,6 +228,7 @@ const SKILL_CATEGORIES: Record<string, SkillCategory> = {
   'trading-solana': 'Solana DeFi',
   'copy-trading-solana': 'Solana DeFi',
   'solend': 'Solana DeFi',
+  'usdc-rates': 'Solana DeFi',
 
   // Portfolio & Risk
   'portfolio': 'Portfolio & Risk',
