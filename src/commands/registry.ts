@@ -113,6 +113,7 @@ export const COMMAND_CATEGORIES: Record<string, string | string[]> = {
   drift: 'Solana DeFi', 'drift-sdk': 'Solana DeFi',
   meteora: 'Solana DeFi', 'meteora-dbc': 'Solana DeFi', orca: 'Solana DeFi',
   jupiter: 'Solana DeFi', raydium: 'Solana DeFi', kamino: 'Solana DeFi',
+  'usdc-rates': 'Solana DeFi',
   pumpfun: 'Solana DeFi', 'pump-swarm': 'Solana DeFi',
   'trading-solana': 'Solana DeFi', bags: 'Solana DeFi', yoink: 'Solana DeFi',
   'copy-trading-solana': 'Solana DeFi',
