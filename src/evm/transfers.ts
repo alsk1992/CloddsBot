@@ -195,7 +195,7 @@ export async function sendNative(request: TransferRequest): Promise<TransferResu
       amount: `${amount} ${config.nativeCurrency.symbol}`,
     }, 'Sending native token');
 
-    const tx = await wallet.sendTransaction({ to, value, gasLimit: 21000n });
+    const tx = await wallet.sendTransaction({ to, value });
     const receipt = await tx.wait();
 
     if (!receipt || receipt.status !== 1) {
