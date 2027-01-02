@@ -18,6 +18,7 @@ import { createPredictFunFeed, PredictFunFeed } from './predictfun/index';
 import { createHedgehogFeed, HedgehogFeed } from './hedgehog/index';
 import { createAgentBetsFeed, AgentBetsFeed } from './agentbets/index';
 import { createNewsFeed, NewsFeed } from './news/index';
+import { createXanguardFeed, XanguardFeed, XanguardEvent } from './xanguard/index';
 import { analyzeEdge, calculateKelly, EdgeAnalysis } from './external/index';
 import { createMarketCache, type MarketCacheKey } from '../cache/index';
 import { logger } from '../utils/logger';
@@ -83,6 +84,7 @@ export async function createFeedManager(config: Config['feeds']): Promise<FeedMa
   const emitter = new EventEmitter() as FeedManager;
   const feeds = new Map<string, FeedAdapter>();
   let newsFeed: NewsFeed | null = null;
+  let xanguardFeed: XanguardFeed | null = null;
   let polymarketRtds: PolymarketRtds | null = null;
 
   // Market cache for getMarket lookups (30s TTL, max 500 entries)
@@ -315,6 +317,21 @@ export async function createFeedManager(config: Config['feeds']): Promise<FeedMa
     });
   }
 
+  // Initialize Xanguard real-time Twitter/X WebSocket feed
+  if (config.xanguard?.enabled) {
+    logger.info('Initializing Xanguard real-time X/Twitter feed');
+    xanguardFeed = await createXanguardFeed(config.xanguard);
+    registry.markActive('xanguard');
+
+    xanguardFeed.on('news', (item: NewsItem) => {
+      emitter.emit('news', item);
+    });
+
+    xanguardFeed.on('event', (evt: XanguardEvent) => {
+      emitter.emit('xanguard', evt);
+    });
+  }
+
   // Start method — per-feed error isolation so one broken feed doesn't block the rest
   emitter.start = async () => {
     const startPromises: Promise<void>[] = [];
@@ -332,6 +349,13 @@ export async function createFeedManager(config: Config['feeds']): Promise<FeedMa
       startPromises.push(
         newsFeed.start().catch((error: unknown) => {
           logger.error({ error }, 'Failed to start news feed — skipping');
+        })
+      );
+    }
+    if (xanguardFeed) {
+      startPromises.push(
+        xanguardFeed.start().catch((error: unknown) => {
+          logger.error({ error }, 'Failed to start Xanguard feed - skipping');
         })
       );
     }
@@ -361,6 +385,10 @@ export async function createFeedManager(config: Config['feeds']): Promise<FeedMa
 
     if (newsFeed) {
       newsFeed.stop();
+    }
+    if (xanguardFeed) {
+      xanguardFeed.stop();
+      registry.markInactive('xanguard');
     }
     if (polymarketRtds) {
       await polymarketRtds.stop();
@@ -530,18 +558,30 @@ export async function createFeedManager(config: Config['feeds']): Promise<FeedMa
 
   // News methods
   emitter.getRecentNews = (limit = 20): NewsItem[] => {
-    if (!newsFeed) return [];
-    return newsFeed.getRecentNews(limit);
+    const items: NewsItem[] = [
+      ...(newsFeed ? newsFeed.getRecentNews(limit) : []),
+      ...(xanguardFeed ? xanguardFeed.getRecentNews(limit) : []),
+    ];
+    items.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+    return items.slice(0, limit);
   };
 
   emitter.searchNews = (query: string): NewsItem[] => {
-    if (!newsFeed) return [];
-    return newsFeed.searchNews(query);
+    const items: NewsItem[] = [
+      ...(newsFeed ? newsFeed.searchNews(query) : []),
+      ...(xanguardFeed ? xanguardFeed.searchNews(query) : []),
+    ];
+    items.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+    return items;
   };
 
   emitter.getNewsForMarket = (marketQuestion: string): NewsItem[] => {
-    if (!newsFeed) return [];
-    return newsFeed.getNewsForMarket(marketQuestion);
+    const items: NewsItem[] = [
+      ...(newsFeed ? newsFeed.getNewsForMarket(marketQuestion) : []),
+      ...(xanguardFeed ? xanguardFeed.getNewsForMarket(marketQuestion) : []),
+    ];
+    items.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+    return items.slice(0, 10);
   };
 
   // Edge detection
