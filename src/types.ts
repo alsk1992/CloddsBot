@@ -1253,6 +1253,18 @@ export interface Config {
         requestTimeoutMs?: number;
       };
     };
+    xanguard?: {
+      enabled: boolean;
+      apiKey?: string;
+      baseUrl?: string;
+      wsUrl?: string;
+      sinceId?: string;
+      sinceTime?: number;
+      onlyCA?: boolean;
+      onlyTicker?: boolean;
+      types?: string[];
+      categories?: string[];
+    };
     percolator?: import('./percolator/types').PercolatorConfig;
   };
   solana?: {

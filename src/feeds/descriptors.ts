@@ -363,6 +363,28 @@ const news: FeedDescriptor = {
   },
 };
 
+const xanguard: FeedDescriptor = {
+  id: 'xanguard',
+  name: 'Xanguard X/Twitter Stream',
+  description: 'Real-time Twitter/X WebSocket event stream for tweets, image OCR, deleted posts, and profile changes',
+  status: 'available',
+  category: 'news',
+  capabilities: [
+    FeedCapability.NEWS,
+  ],
+  dataTypes: ['tweets', 'deleted_tweets', 'ocr', 'follows', 'profile_changes'],
+  connectionType: 'websocket',
+  requiredEnv: ['XANGUARD_API_KEY'],
+  optionalEnv: ['XANGUARD_WS_URL', 'XANGUARD_BASE_URL'],
+  configKey: 'xanguard',
+  docsUrl: 'https://docs.xanguard.tech/b2b/',
+  version: '1.0.0',
+  create: async (config) => {
+    const { createXanguardFeed } = await import('./xanguard/index');
+    return createXanguardFeed(config as any) as any;
+  },
+};
+
 const externalData: FeedDescriptor = {
   id: 'external',
   name: 'External Data (Edge)',
@@ -563,6 +585,7 @@ export function registerAllFeeds(): void {
   // Data feeds
   registry.register(crypto);
   registry.register(news);
+  registry.register(xanguard);
   registry.register(externalData);
 
   // Weather, geopolitical & economic data
@@ -576,6 +599,6 @@ export function registerAllFeeds(): void {
 export const allDescriptors: FeedDescriptor[] = [
   polymarket, kalshi, manifold, metaculus, predictit, drift, agentbets,
   betfair, smarkets, opinion, predictfunDesc, hedgehog, virtuals,
-  polymarketRtds, percolator, crypto, news, externalData,
+  polymarketRtds, percolator, crypto, news, xanguard, externalData,
   weatherOpenMeteo, weatherNWS, acledConflict, fredEconomics,
 ];
